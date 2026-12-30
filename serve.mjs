@@ -3,6 +3,7 @@
  * Avoids Vite HMR/WebSocket issues that leave the iframe on "Loading…".
  */
 import http from "node:http";
+import https from "node:https";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,15 +41,16 @@ function send(res, status, body, headers = {}) {
 
 function proxyApi(req, res) {
   const target = new URL(req.url, API);
+  const transport = target.protocol === "https:" ? https : http;
   const opts = {
     protocol: target.protocol,
     hostname: target.hostname,
-    port: target.port,
+    port: target.port || (target.protocol === "https:" ? 443 : 80),
     path: target.pathname + target.search,
     method: req.method,
     headers: { ...req.headers, host: target.host },
   };
-  const upstream = http.request(opts, (up) => {
+  const upstream = transport.request(opts, (up) => {
     const headers = { ...up.headers };
     // Don't let API force download / block iframe
     delete headers["x-frame-options"];
